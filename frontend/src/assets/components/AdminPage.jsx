@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import '../css/Admin.css';
 
 function AdminPage({ token, onLogout, triggerAlert }) {
@@ -7,12 +7,52 @@ function AdminPage({ token, onLogout, triggerAlert }) {
     const [selectedEvent, setSelectedEvent] = useState(null);
     const [registrations, setRegistrations] = useState([]);
     const [showRegsModal, setShowRegsModal] = useState(false);
+    // 1. Ensure your file state variable starts as clean null at the top of your component:
+    const [posterFile, setPosterFile] = useState(null);
 
     const [showForm, setShowForm] = useState(false);
     const [title, setTitle] = useState('');
     const [date, setDate] = useState('');
     const [venue, setVenue] = useState('');
+    const [discription,setDiscription] = useState('');
     const [capacity, setCapacity] = useState('');
+    
+    const printRef= useRef();
+
+    const printFunction = async (registrations)=>{
+        const printcontents = registrations.map((content) => {`<td>${content.name}</td>
+        <td>${content,username}</td>
+        <td>${content.registeredAt ? new Date(content.registeredAt).toLocaleString() : ''}</td>
+        `});
+        const w=window.open('','','height==600,width=800');
+        w.document.write(`
+            <html lang="en">
+            <head>
+                <meta charset="UTF-8" />
+                <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+                <title>inspirante-pranamraj</title>
+            </head>
+            <body>
+                <table border={1}>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Username</th>
+                            <th>Registered Time</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>${printcontents}</tr>
+                    </tbody>
+                </table>
+            </body>
+            </html>
+           `);
+        w.document.close();
+        w.focus();
+        w.print();
+        w.close();
+    }
 
     const loadAdminData = async () => {
         try {
@@ -71,41 +111,56 @@ function AdminPage({ token, onLogout, triggerAlert }) {
         }
     };
 
+   
+
     const handleCreateEvent = async (e) => {
         e.preventDefault();
+
+        const formData = new FormData();
+        formData.append('title', title);
+        formData.append('date', date);
+        formData.append('venue', venue);
+        formData.append('discription', discription);
+        formData.append('capacity', capacity);
+
+        // 🌟 THE CRITICAL GUARD FIX: Ensure posterFile is a true, valid instance of a File object 
+        // This strictly prevents empty array states or invalid blocks from breaking your network pipeline stream.
+        if (posterFile && posterFile instanceof File) {
+            formData.append('poster', posterFile);
+        }
 
         try {
             const response = await fetch('http://localhost:3000/api/events', {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
+                    'Authorization': `Bearer ${token}`
                 },
-                body: JSON.stringify({
-                    title,
-                    date,
-                    venue,
-                    capacity: Number(capacity)
-                })
+                body: formData
             });
 
-            const data = await response.json();
-
             if (response.ok) {
-                triggerAlert('Event created successfully!');
+                triggerAlert('Event with image created successfully!');
+
+                // Clear input states cleanly
                 setTitle('');
                 setDate('');
                 setVenue('');
+                setDiscription('');
                 setCapacity('');
+                setPosterFile(null); // Reset back to a safe null primitive value
+
                 setShowForm(false);
                 loadAdminData();
             } else {
-                triggerAlert(data.message || 'Failed to create event.');
+                const errData = await response.json();
+                triggerAlert(errData.message || 'Failed to create event.');
             }
         } catch (error) {
-            triggerAlert('Network error while creating event.');
+            triggerAlert('Network error while processing file data.');
         }
     };
+
+
 
     return (
         <div className="adminPage">
@@ -147,6 +202,7 @@ function AdminPage({ token, onLogout, triggerAlert }) {
                             className="createEventInput"
                             value={date}
                             onChange={(e) => setDate(e.target.value)}
+                            min={new Date().toISOString().split('T')[0]}
                             required
                         />
                         <p>Enter Event Venue</p>
@@ -158,6 +214,15 @@ function AdminPage({ token, onLogout, triggerAlert }) {
                             onChange={(e) => setVenue(e.target.value)}
                             required
                         />
+                        <p>Enter Event Discription</p>
+                        <input
+                            type="text"
+                            placeholder="Event Discription"
+                            className="createEventInput"
+                            value={discription}
+                            onChange={(e) => setDiscription(e.target.value)}
+                            required
+                        />
                         <p>Enter Maximum Capacity</p>
                         <input
                             type="number"
@@ -167,6 +232,13 @@ function AdminPage({ token, onLogout, triggerAlert }) {
                             value={capacity}
                             onChange={(e) => setCapacity(e.target.value)}
                             required
+                        />
+                        <p>Upload image/poster</p>
+                        <input
+                            type="file"
+                            accept="image/*"
+                            className="createEventInput"
+                            onChange={(e) => setPosterFile(e.target.files[0])}
                         />
 
                         <br />
@@ -183,8 +255,8 @@ function AdminPage({ token, onLogout, triggerAlert }) {
                 </div>)}
 
             <div className="counts">
-                <div className="countOfEvents"><p>Total Number of Events</p><p>{stats.totalEvents}</p></div>
-                <div className="countOfRegistrations"><p>Total Registrations</p><p>{stats.totalRegistrationsCount}</p></div>
+                <div className="countOfEvents"><p style={{margin:0}}>Total Number of Events</p><p style={{fontSize:90,marginTop:0}}>{stats.totalEvents}</p></div>
+                <div className="countOfRegistrations"><p style={{ margin: 0 }}>Total Registrations</p><p style={{ fontSize: 90, marginTop: 0 }}>{stats.totalRegistrationsCount}</p></div>
             </div>
 
             <div className="eventsList">
@@ -197,9 +269,47 @@ function AdminPage({ token, onLogout, triggerAlert }) {
 
                         return (
                             <li className="event" key={event._id} onClick={() => openRegistrations(event)} style={{ cursor: 'pointer' }}>
+                                {event.image && event.image.data ? (
+                                    <img
+                                        src={`data:${event.image.contentType};base64,${typeof event.image.data === 'string'
+                                                ? event.image.data
+                                                : btoa(
+                                                    // 🌟 CRUCIAL RECONSTRUCTION FIX: 
+                                                    // Mongoose embeds the binary chunk inside a deeper .data array layer!
+                                                    new Uint8Array(event.image.data.data || event.image.data)
+                                                        .reduce((dataString, byte) => dataString + String.fromCharCode(byte), '')
+                                                )
+                                            }`}
+                                        alt="Event Banner Image"
+                                        style={{
+                                            width: '100%',
+                                            height: '160px',
+                                            objectFit: 'cover',
+                                            borderRadius: '6px',
+                                            marginBottom: '12px'
+                                        }}
+                                    />
+                                ) : (
+                                    <div style={{
+                                        width: '100%',
+                                        height: '160px',
+                                        backgroundColor: '#f0f0f0',
+                                        borderRadius: '6px',
+                                        marginBottom: '12px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: '#666',
+                                        fontSize: '14px'
+                                    }}>
+                                        No Banner Artwork Available
+                                    </div>
+                                )}
+
                                 <h4>{event.title}</h4>
                                 <p>Date: {event.date}</p>
                                 <p>Venue: {event.venue}</p>
+                                <p>Discription: {event.discription}</p>
                                 <p>Capacity: {capacityNum}</p>
 
                                 <div className="capacityBarContainer">
@@ -225,6 +335,7 @@ function AdminPage({ token, onLogout, triggerAlert }) {
             {showRegsModal && selectedEvent && (
                 <div className="createEvents" onClick={() => setShowRegsModal(false)}>
                     <div className="createEventForm" onClick={(e) => e.stopPropagation()} style={{ minWidth: '380px' }}>
+                        <div ref={printRef}>
                         <h3>Registered Students for: {selectedEvent.title}</h3>
                         <div style={{ maxHeight: '320px', overflow: 'auto', width: '100%' }}>
                             {registrations.length === 0 && <p style={{ padding: '12px' }}>No registrations yet.</p>}
@@ -240,9 +351,11 @@ function AdminPage({ token, onLogout, triggerAlert }) {
                                 ))}
                             </ul>
                         </div>
+                        </div>
                         <div style={{ marginTop: '12px' }}>
                             <button className="createEventButton" onClick={() => setShowRegsModal(false)}>Close</button>
-                        </div>
+                            <button className="createEventButton" onClick={() => printFunction(registrations.map(i=>i.id))}>Print</button>
+                        </div>          
                     </div>
                 </div>
             )}

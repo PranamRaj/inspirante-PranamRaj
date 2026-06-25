@@ -3,7 +3,7 @@ const router = express.Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { User } = require('../models/schema');
-
+//used to handle the login
 router.post('/login', async (req, res) => {
     const { username, password, name, role } = req.body;
 

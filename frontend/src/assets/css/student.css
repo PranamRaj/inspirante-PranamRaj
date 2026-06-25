@@ -49,24 +49,15 @@ h3{
         transform: translateX(50%);
 }
  .counts {
-    border: solid 1px;
     display: flex;
     justify-content: space-between;
-    padding: 1rem;
-    border-radius: 15px;
-    margin: 1.5rem auto;
 }
 
 .countOfEvents,
 .countOfRegistrations {
-    border: solid 1px;
-    border-radius: 15px;
-    width: 50%;
     text-align: center;
-    margin: auto 10px;
     font-weight: 600;
-    font-size: 18px;
-    background: #042d4c;
+    font-size: 28px;
 }
 
 .eventsList {

@@ -100,9 +100,46 @@ function StudentPage({ token, onLogout, triggerAlert }) {
 
                         return (
                             <li className="event" key={event._id}>
+                                {event.image && event.image.data ? (
+                                    <img
+                                        src={`data:${event.image.contentType};base64,${typeof event.image.data === 'string'
+                                            ? event.image.data
+                                            : btoa(
+                                                // 🌟 CRUCIAL RECONSTRUCTION FIX: 
+                                                // Mongoose embeds the binary chunk inside a deeper .data array layer!
+                                                new Uint8Array(event.image.data.data || event.image.data)
+                                                    .reduce((dataString, byte) => dataString + String.fromCharCode(byte), '')
+                                            )
+                                            }`}
+                                        alt="Event Banner Image"
+                                        style={{
+                                            width: '100%',
+                                            height: '160px',
+                                            objectFit: 'cover',
+                                            borderRadius: '6px',
+                                            marginBottom: '12px'
+                                        }}
+                                    />
+                                ) : (
+                                    <div style={{
+                                        width: '100%',
+                                        height: '160px',
+                                        backgroundColor: '#f0f0f0',
+                                        borderRadius: '6px',
+                                        marginBottom: '12px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        color: '#666',
+                                        fontSize: '14px'
+                                    }}>
+                                        No Banner Artwork Available
+                                    </div>
+                                )}
                                 <h4>{event.title}</h4>
                                 <p>Date: {event.date}</p>
                                 <p>Venue: {event.venue}</p>
+                                <p>Discription: {event.discription}</p>
                                 <p>Capacity: {event.capacity} {isFull && <span style={{ color: '#ff7575', fontWeight: 700, marginLeft: '8px' }}>Full</span>}</p>
 
                                 <button
@@ -135,9 +172,46 @@ function StudentPage({ token, onLogout, triggerAlert }) {
                 <ul className="events">
                     {myRegistrations.map((event) => (
                         <li className="event" key={event._id}>
+                            {event.image && event.image.data ? (
+                                <img
+                                    src={`data:${event.image.contentType};base64,${typeof event.image.data === 'string'
+                                        ? event.image.data
+                                        : btoa(
+                                            // 🌟 CRUCIAL RECONSTRUCTION FIX: 
+                                            // Mongoose embeds the binary chunk inside a deeper .data array layer!
+                                            new Uint8Array(event.image.data.data || event.image.data)
+                                                .reduce((dataString, byte) => dataString + String.fromCharCode(byte), '')
+                                        )
+                                        }`}
+                                    alt="Event Banner Image"
+                                    style={{
+                                        width: '100%',
+                                        height: '160px',
+                                        objectFit: 'cover',
+                                        borderRadius: '6px',
+                                        marginBottom: '12px'
+                                    }}
+                                />
+                            ) : (
+                                <div style={{
+                                    width: '100%',
+                                    height: '160px',
+                                    backgroundColor: '#f0f0f0',
+                                    borderRadius: '6px',
+                                    marginBottom: '12px',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    color: '#666',
+                                    fontSize: '14px'
+                                }}>
+                                    No Banner Artwork Available
+                                </div>
+                            )}
                             <h4>{event.title}</h4>
                             <p>Date: {event.date}</p>
                             <p>Venue: {event.venue}</p>
+                            <p>Discription: {event.discription}</p>
                             <p>Capacity: {event.capacity}</p>
                         </li>
                     ))}

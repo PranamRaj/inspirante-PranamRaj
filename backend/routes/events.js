@@ -2,7 +2,12 @@ const express = require('express');
 const router = express.Router();
 const { Event, Registration } = require('../models/schema');
 const { verifyToken, requireAdmin } = require('../middleware/auth');
+const multer = require('multer');
 
+// Configure multer to temporarily hold files in system memory
+const storage = multer.memoryStorage();
+const upload = multer({ storage: storage });
+//event details
 router.get('/events', verifyToken, async (req, res) => {
     try {
         const events = await Event.find();
@@ -11,24 +16,55 @@ router.get('/events', verifyToken, async (req, res) => {
         return res.status(500).json({ error: error.message });
     }
 });
+// Create a new event (admin only)
+router.post('/events', verifyToken, requireAdmin, (req, res, next) => {
+    // 1. Let multer finish parsing text data blocks and file streams safely
+    upload.single('poster')(req, res, (err) => {
+        if (err) {
+            return res.status(400).json({ message: err.message || 'File stream parsing error.' });
+        }
+        next();
+    });
+}, async (req, res) => {
+    const { title, date, venue, discription, capacity } = req.body;
 
-router.post('/events', verifyToken, requireAdmin, async (req, res) => {
-    const { title, date, venue, capacity } = req.body;
-
-    // Validate that all fields were provided
-    if (!title || !date || !venue || !capacity) {
+    // 2. Clear out structural validation errors
+    if (!title || !date || !venue || !discription || !capacity) {
         return res.status(400).json({ message: 'All event fields are required.' });
     }
 
     try {
-        const newEvent = new Event({ title, date, venue, capacity });
+        // 3. Construct the baseline document layout
+        const newEvent = new Event({
+            title,
+            date,
+            venue,
+            discription,
+            capacity: Number(capacity),
+            registrationCount: 0
+        });
+
+        // 4. 🌟 THE CRITICAL FIX: Add a double-guard to verify req.file exists first!
+        // This allows creating events even if the administrator leaves the poster blank.
+        if (req.file && req.file.buffer) {
+            newEvent.image = {
+                data: req.file.buffer,
+                contentType: req.file.mimetype
+            };
+        }
+
+        // 5. Persist cleanly to MongoDB collection
         await newEvent.save();
         return res.status(201).json(newEvent);
+
     } catch (error) {
+        // Catch any schema database anomalies without breaking the active server loop
         return res.status(500).json({ error: error.message });
     }
 });
 
+
+//register for an event
 router.post('/register', verifyToken, async (req, res) => {
     const { eventId } = req.body;
     const userId = req.user.id;
@@ -61,7 +97,7 @@ router.post('/register', verifyToken, async (req, res) => {
         return res.status(500).json({ error: error.message });
     }
 });
-
+// Get dashboard data for the logged-in user
 router.get('/dashboard', verifyToken, async (req, res) => {
     try {
         const { eventId } = req.params;

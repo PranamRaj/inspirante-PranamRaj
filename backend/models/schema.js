@@ -11,7 +11,12 @@ const eventSchema = new mongoose.Schema({
     title: { type: String, required: true },
     date: { type: String, required: true },
     venue: { type: String, required: true },
+    discription: { type: String, required: true },
     capacity: { type: Number, required: true },
+    image: {
+        data: Buffer,
+        contentType: String
+    },
     registrationCount: { type: Number, default: 0 }
 });
 
